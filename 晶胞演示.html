@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>常见晶胞结构与投影演示</title>
+<link rel="icon" href="./favicon/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./favicon/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./favicon/apple-touch-icon.png">
+<link rel="manifest" href="./favicon/site.webmanifest">
+<script type="importmap">{"imports":{"three":"./libs/three.module.js"}}</script>
+<script src="./libs/anime.min.js"></script>
+    <style>
+        :root {
+            --primary: #FF5600;
+            --bg: #F4F3EC;
+            --text: #0C0302;
+            --card-bg: #FFFFFF;
+        }
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            height: 100vh;
+        }
+        #sidebar {
+            width: 320px;
+            background: var(--card-bg);
+            border-right: 1px solid #E0DDD5;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 10;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.05);
+        }
+        #canvas-container {
+            flex: 1;
+            position: relative;
+            cursor: grab;
+            min-width: 0;
+            min-height: 0;
+        }
+        #canvas-container canvas { display: block; }
+        #canvas-container:active { cursor: grabbing; }
+        
+        h1 { font-size: 1.5rem; margin: 0; color: var(--primary); border-bottom: 2px solid var(--primary); padding-bottom: 8px; }
+        .section-title { font-weight: bold; font-size: 0.9rem; color: #74706E; text-transform: uppercase; letter-spacing: 1px; }
+        
+        .control-group { display: flex; flex-direction: column; gap: 12px; }
+        .btn {
+            background: #EEECE2;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn:hover { background: #E5E2D5; transform: translateX(4px); }
+        .btn.active { background: var(--primary); color: white; }
+        .btn-crystal.active { background: #3B82F6 !important; color: white !important; }
+        
+        .info-panel {
+            background: #F9F8F4;
+            border-radius: 12px;
+            padding: 16px;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            border: 1px solid #E0DDD5;
+        }
+        .coord-display {
+            font-family: 'Courier New', monospace;
+            background: #2D2D2D;
+            color: #00FF00;
+            padding: 12px;
+            border-radius: 8px;
+            height: 120px;
+            overflow-y: auto;
+            font-size: 0.8rem;
+        }
+        
+        .legend { display: flex; gap: 16px; align-items: center; margin-top: 8px; }
+        .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; }
+        
+        #overlay-ui {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            pointer-events: none;
+            text-align: right;
+        }
+        .view-label {
+            background: rgba(255,255,255,0.8);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .back-home {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+            color: #74706E;
+            font-size: 0.85rem;
+            padding: 8px 12px;
+            border-radius: 8px;
+            background: #F4F3EC;
+            transition: all .2s;
+        }
+        .back-home:hover { background: #EEECE2; color: var(--primary); }
+        /* 手机 / 窄屏：侧栏移到上方，画布占满剩余高度 */
+        @media (max-width: 820px) {
+            body { flex-direction: column; overflow: hidden; height: 100vh; }
+            #sidebar { width: 100%; max-height: 46vh; overflow-y: auto; padding: 16px; gap: 14px; border-right: none; border-bottom: 1px solid #E0DDD5; flex: 0 0 auto; }
+            #canvas-container { flex: 1 1 auto; min-height: 0; }
+            .coord-display { height: 80px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="sidebar">
+    <h1>常见晶胞结构与投影图</h1>
+    
+    <div class="control-group">
+        <div class="section-title">晶胞选择</div>
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+            <button class="btn btn-crystal active" id="btn-nacl">氯化钠</button>
+            <button class="btn btn-crystal" id="btn-cscl">氯化铯</button>
+            <button class="btn btn-crystal" id="btn-caf2">氟化钙</button>
+            <button class="btn btn-crystal" id="btn-zns">硫化锌</button>
+            <button class="btn btn-crystal" id="btn-diamond">金刚石</button>
+        </div>
+    </div>
+
+    <div class="control-group">
+        <div class="section-title">视角切换</div>
+        <button class="btn active" id="btn-free">自由旋转视角</button>
+        <button class="btn" id="btn-111">沿体对角线投影</button>
+        <button class="btn" id="btn-x">沿 x 轴投影</button>
+        <button class="btn" id="btn-y">沿 y 轴投影</button>
+        <button class="btn" id="btn-z">沿 z 轴投影</button>
+    </div>
+
+    <div class="control-group">
+        <div class="section-title">显示设置</div>
+        <div class="legend" id="legend-container">
+            <div class="legend-item"><span class="dot" style="background: #FFD700;"></span> Zn²⁺</div>
+            <div class="legend-item"><span class="dot" style="background: #4CAF50;"></span> S²⁻</div>
+        </div>
+        <div class="info-panel" id="info-text">
+            闪锌矿型 ZnS：S²⁻ 作面心立方堆积，Zn²⁺ 填充在 1/2 的四面体空隙中。
+        </div>
+    </div>
+
+    <div class="control-group">
+        <div class="section-title">实时原子坐标 (x, y, z)</div>
+        <div id="coords" class="coord-display">等待交互...</div>
+    </div>
+
+    <a class="back-home" href="./index.html">← 返回首页</a>
+
+    <div style="margin-top: auto; font-size: 0.75rem; color: #999;">
+        拖拽鼠标旋转视角<br>滚轮缩放观察细节
+    </div>
+</div>
+
+<div id="canvas-container">
+    <div id="overlay-ui">
+        <div class="view-label" id="current-view">自由视角</div>
+    </div>
+</div>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from './libs/OrbitControls.js';
+
+    let scene, orthoCamera, currentCamera, renderer, controls, atoms = [];
+    let isProjecting = false;
+    const frustumSize = 10.5;
+    let currentCrystalType = 'zns';
+
+    // 晶胞数据定义
+    const crystalData = {
+        zns: {
+            name: 'ZnS (闪锌矿)',
+            info: '闪锌矿型 ZnS：S²⁻ 作面心立方堆积，Zn²⁺ 填充在 1/2 的四面体空隙中。',
+            legend: [
+                { name: 'Zn²⁺', color: '#FFD700', size: 0.25 },
+                { name: 'S²⁻', color: '#4CAF50', size: 0.35 }
+            ],
+            positions: [
+                { type: 1, pos: [0,0,0] }, { type: 1, pos: [1,0,0] }, { type: 1, pos: [0,1,0] }, { type: 1, pos: [0,0,1] },
+                { type: 1, pos: [1,1,0] }, { type: 1, pos: [1,0,1] }, { type: 1, pos: [0,1,1] }, { type: 1, pos: [1,1,1] },
+                { type: 1, pos: [0.5,0.5,0] }, { type: 1, pos: [0.5,0,0.5] }, { type: 1, pos: [0,0.5,0.5] },
+                { type: 1, pos: [0.5,0.5,1] }, { type: 1, pos: [0.5,1,0.5] }, { type: 1, pos: [1,0.5,0.5] },
+                { type: 0, pos: [0.25,0.25,0.25] }, { type: 0, pos: [0.75,0.75,0.25] },
+                { type: 0, pos: [0.25,0.75,0.75] }, { type: 0, pos: [0.75,0.25,0.75] }
+            ]
+        },
+        nacl: {
+            name: 'NaCl',
+            info: 'NaCl 晶胞：Cl⁻ 作面心立方堆积，Na⁺ 填充在全部八面体空隙中。',
+            legend: [
+                { name: 'Na⁺', color: '#3B82F6', size: 0.25 },
+                { name: 'Cl⁻', color: '#10B981', size: 0.35 }
+            ],
+            positions: [
+                // Cl- (面心立方)
+                { type: 1, pos: [0,0,0] }, { type: 1, pos: [1,0,0] }, { type: 1, pos: [0,1,0] }, { type: 1, pos: [0,0,1] },
+                { type: 1, pos: [1,1,0] }, { type: 1, pos: [1,0,1] }, { type: 1, pos: [0,1,1] }, { type: 1, pos: [1,1,1] },
+                { type: 1, pos: [0.5,0.5,0] }, { type: 1, pos: [0.5,0,0.5] }, { type: 1, pos: [0,0.5,0.5] },
+                { type: 1, pos: [0.5,0.5,1] }, { type: 1, pos: [0.5,1,0.5] }, { type: 1, pos: [1,0.5,0.5] },
+                // Na+ (八面体空隙：棱心+体心)
+                { type: 0, pos: [0.5,0,0] }, { type: 0, pos: [0,0.5,0] }, { type: 0, pos: [0,0,0.5] },
+                { type: 0, pos: [1,0.5,0] }, { type: 0, pos: [1,0,0.5] }, { type: 0, pos: [0.5,1,0] },
+                { type: 0, pos: [0,1,0.5] }, { type: 0, pos: [0.5,0,1] }, { type: 0, pos: [0,0.5,1] },
+                { type: 0, pos: [1,1,0.5] }, { type: 0, pos: [1,0.5,1] }, { type: 0, pos: [0.5,1,1] },
+                { type: 0, pos: [0.5,0.5,0.5] }
+            ]
+        },
+        cscl: {
+            name: 'CsCl',
+            info: 'CsCl 晶胞：简单立方结构，Cl⁻ 位于顶点，Cs⁺ 位于体心。',
+            legend: [
+                { name: 'Cs⁺', color: '#8B5CF6', size: 0.35 },
+                { name: 'Cl⁻', color: '#10B981', size: 0.35 }
+            ],
+            positions: [
+                { type: 1, pos: [0,0,0] }, { type: 1, pos: [1,0,0] }, { type: 1, pos: [0,1,0] }, { type: 1, pos: [0,0,1] },
+                { type: 1, pos: [1,1,0] }, { type: 1, pos: [1,0,1] }, { type: 1, pos: [0,1,1] }, { type: 1, pos: [1,1,1] },
+                { type: 0, pos: [0.5,0.5,0.5] }
+            ]
+        },
+        caf2: {
+            name: 'CaF2',
+            info: 'CaF2 晶胞：Ca²⁺ 作面心立方堆积，F⁻ 填充在全部四面体空隙中。',
+            legend: [
+                { name: 'F⁻', color: '#F43F5E', size: 0.25 },
+                { name: 'Ca²⁺', color: '#3B82F6', size: 0.35 }
+            ],
+            positions: [
+                // Ca2+ (面心立方)
+                { type: 1, pos: [0,0,0] }, { type: 1, pos: [1,0,0] }, { type: 1, pos: [0,1,0] }, { type: 1, pos: [0,0,1] },
+                { type: 1, pos: [1,1,0] }, { type: 1, pos: [1,0,1] }, { type: 1, pos: [0,1,1] }, { type: 1, pos: [1,1,1] },
+                { type: 1, pos: [0.5,0.5,0] }, { type: 1, pos: [0.5,0,0.5] }, { type: 1, pos: [0,0.5,0.5] },
+                { type: 1, pos: [0.5,0.5,1] }, { type: 1, pos: [0.5,1,0.5] }, { type: 1, pos: [1,0.5,0.5] },
+                // F- (全部8个四面体空隙)
+                { type: 0, pos: [0.25,0.25,0.25] }, { type: 0, pos: [0.75,0.25,0.25] },
+                { type: 0, pos: [0.25,0.75,0.25] }, { type: 0, pos: [0.75,0.75,0.25] },
+                { type: 0, pos: [0.25,0.25,0.75] }, { type: 0, pos: [0.75,0.25,0.75] },
+                { type: 0, pos: [0.25,0.75,0.75] }, { type: 0, pos: [0.75,0.75,0.75] }
+            ]
+        },
+        diamond: {
+            name: '金刚石',
+            info: '金刚石晶胞：碳原子作面心立方堆积，并填充在 1/2 的四面体空隙中。',
+            legend: [
+                { name: 'C', color: '#4B5563', size: 0.3 }
+            ],
+            positions: [
+                { type: 0, pos: [0,0,0] }, { type: 0, pos: [1,0,0] }, { type: 0, pos: [0,1,0] }, { type: 0, pos: [0,0,1] },
+                { type: 0, pos: [1,1,0] }, { type: 0, pos: [1,0,1] }, { type: 0, pos: [0,1,1] }, { type: 0, pos: [1,1,1] },
+                { type: 0, pos: [0.5,0.5,0] }, { type: 0, pos: [0.5,0,0.5] }, { type: 0, pos: [0,0.5,0.5] },
+                { type: 0, pos: [0.5,0.5,1] }, { type: 0, pos: [0.5,1,0.5] }, { type: 0, pos: [1,0.5,0.5] },
+                { type: 0, pos: [0.25,0.25,0.25] }, { type: 0, pos: [0.75,0.75,0.25] },
+                { type: 0, pos: [0.25,0.75,0.75] }, { type: 0, pos: [0.75,0.25,0.75] }
+            ]
+        }
+    };
+
+    function init() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xF4F3EC);
+
+        const container = document.getElementById('canvas-container');
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+
+        orthoCamera = new THREE.OrthographicCamera(
+            -frustumSize * (width / height) / 2,
+            frustumSize * (width / height) / 2,
+            frustumSize / 2,
+            -frustumSize / 2,
+            0.1, 1000
+        );
+        orthoCamera.position.set(10, 8, 12);
+        
+        currentCamera = orthoCamera;
+
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        controls = new OrbitControls(currentCamera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+
+        // 光照
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.5);
+        dirLight.position.set(10, 10, 10);
+        scene.add(dirLight);
+
+        updateCrystal('nacl');
+        createUnitCell();
+        animate(performance.now());
+
+        window.addEventListener('resize', onWindowResize);
+        if (window.ResizeObserver) new ResizeObserver(onWindowResize).observe(container);
+    }
+
+    function updateCrystal(type) {
+        // 清除旧原子
+        atoms.forEach(atom => scene.remove(atom));
+        atoms = [];
+
+        const data = crystalData[type];
+        const scale = 5;
+
+        data.positions.forEach(p => {
+            const lData = data.legend[p.type];
+            const geo = new THREE.SphereGeometry(lData.size, 32, 32);
+            const mat = new THREE.MeshPhongMaterial({ color: lData.color, shininess: 100 });
+            const mesh = new THREE.Mesh(geo, mat);
+            // 映射：User X -> Three.js Z, User Y -> Three.js X, User Z -> Three.js Y
+            mesh.position.set((p.pos[1]-0.5)*scale, (p.pos[2]-0.5)*scale, (p.pos[0]-0.5)*scale);
+            mesh.userData = { type: lData.name, coord: p.pos };
+            scene.add(mesh);
+            atoms.push(mesh);
+        });
+
+        // 更新 UI
+        document.getElementById('info-text').innerText = data.info;
+        const legendHtml = data.legend.map(l => `
+            <div class="legend-item"><span class="dot" style="background: ${l.color};"></span> ${l.name}</div>
+        `).join('');
+        document.getElementById('legend-container').innerHTML = legendHtml;
+    }
+
+    function createUnitCell() {
+        const scale = 5;
+        const geometry = new THREE.BoxGeometry(scale, scale, scale);
+        const edges = new THREE.EdgesGeometry(geometry);
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x74706E, transparent: true, opacity: 0.5 }));
+        scene.add(line);
+
+        // 坐标轴显示 (遵循右手定则：Z向上, Y向右, X向前)
+        const axisLength = scale * 1.4; // 轴线箭头长一些，超过晶胞棱长
+        const origin = new THREE.Vector3(-scale/2, -scale/2, -scale/2);
+        
+        // X轴 (红) - 对应 Three.js Z
+        const xArrow = new THREE.ArrowHelper(new THREE.Vector3(0,0,1), origin, axisLength, 0xff0000, 0.4, 0.2);
+        scene.add(xArrow);
+        // Y轴 (绿) - 对应 Three.js X
+        const yArrow = new THREE.ArrowHelper(new THREE.Vector3(1,0,0), origin, axisLength, 0x00ff00, 0.4, 0.2);
+        scene.add(yArrow);
+        // Z轴 (蓝) - 对应 Three.js Y
+        const zArrow = new THREE.ArrowHelper(new THREE.Vector3(0,1,0), origin, axisLength, 0x0000ff, 0.4, 0.2);
+        scene.add(zArrow);
+
+        // 标注 xyz (Times New Roman)
+        const createLabel = (text, pos, color) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = color;
+            ctx.font = 'Bold 48px "Times New Roman"';
+            ctx.textAlign = 'center';
+            ctx.fillText(text, 32, 48);
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMat = new THREE.SpriteMaterial({ map: texture });
+            const sprite = new THREE.Sprite(spriteMat);
+            sprite.position.copy(pos);
+            sprite.scale.set(0.8, 0.8, 1);
+            scene.add(sprite);
+        };
+
+        createLabel('x', origin.clone().add(new THREE.Vector3(0, 0, axisLength + 0.5)), '#ff0000');
+        createLabel('y', origin.clone().add(new THREE.Vector3(axisLength + 0.5, 0, 0)), '#00ff00');
+        createLabel('z', origin.clone().add(new THREE.Vector3(0, axisLength + 0.5, 0)), '#0000ff');
+
+        // 体对角线 [111]
+        const points = [
+            new THREE.Vector3(-scale/2, -scale/2, -scale/2),
+            new THREE.Vector3(scale/2, scale/2, scale/2)
+        ];
+        const diagGeo = new THREE.BufferGeometry().setFromPoints(points);
+        const diagLine = new THREE.Line(diagGeo, new THREE.LineDashedMaterial({ color: 0xFF5600, dashSize: 0.2, gapSize: 0.1 }));
+        diagLine.computeLineDistances();
+        scene.add(diagLine);
+    }
+
+    function updateCoords() {
+        const coordDiv = document.getElementById('coords');
+        let html = '';
+        
+        // 获取当前视角下最靠近相机的几个原子
+        const sortedAtoms = [...atoms].sort((a, b) => {
+            return a.position.distanceTo(currentCamera.position) - b.position.distanceTo(currentCamera.position);
+        });
+
+        sortedAtoms.slice(0, 6).forEach(atom => {
+            const c = atom.userData.coord;
+            html += `<div style="margin-bottom:4px;">${atom.userData.type}: (${c[0].toFixed(2)}, ${c[1].toFixed(2)}, ${c[2].toFixed(2)})</div>`;
+        });
+        coordDiv.innerHTML = html;
+    }
+
+    function onWindowResize() {
+        if (!renderer || !orthoCamera) return;
+        const container = document.getElementById('canvas-container');
+        const w = container.clientWidth || 1;
+        const h = container.clientHeight || 1;
+        const aspect = w / h;
+        
+        orthoCamera.left = -frustumSize * aspect / 2;
+        orthoCamera.right = frustumSize * aspect / 2;
+        orthoCamera.top = frustumSize / 2;
+        orthoCamera.bottom = -frustumSize / 2;
+        orthoCamera.updateProjectionMatrix();
+
+        renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    let lastCoordUpdate = 0;
+    function animate(now) {
+        requestAnimationFrame(animate);
+        controls.update();
+        if (now - lastCoordUpdate > 200) { lastCoordUpdate = now; updateCoords(); }
+        renderer.render(scene, currentCamera);
+    }
+
+    // 交互逻辑
+    function smoothMoveCamera(targetPos, targetUp = new THREE.Vector3(0, 1, 0)) {
+        // 停止当前正在进行的动画，防止冲突
+        anime.remove(currentCamera.position);
+        anime.remove(currentCamera.up);
+
+        anime({
+            targets: currentCamera.position,
+            x: targetPos.x,
+            y: targetPos.y,
+            z: targetPos.z,
+            duration: 4000,
+            easing: 'easeInOutExpo',
+            update: () => {
+                currentCamera.lookAt(0, 0, 0);
+                controls.update();
+            }
+        });
+        
+        anime({
+            targets: currentCamera.up,
+            x: targetUp.x,
+            y: targetUp.y,
+            z: targetUp.z,
+            duration: 4000,
+            easing: 'easeInOutExpo'
+        });
+    }
+
+    // 晶胞切换逻辑
+    const crystalBtns = ['nacl', 'cscl', 'caf2', 'zns', 'diamond'];
+    crystalBtns.forEach(id => {
+        const btn = document.getElementById(`btn-${id}`);
+        if (btn) {
+            btn.onclick = () => {
+                // 1. 立即更新按钮状态
+                crystalBtns.forEach(b => {
+                    const bEl = document.getElementById(`btn-${b}`);
+                    if (bEl) bEl.classList.remove('active');
+                });
+                btn.classList.add('active');
+
+                // 2. 触发视角重置动画
+                document.getElementById('btn-free').click();
+                
+                // 3. 立即加载新晶胞内容（视角动画同时进行）
+                updateCrystal(id);
+            };
+        }
+    });
+
+    document.getElementById('btn-free').onclick = () => {
+        setActiveBtn('btn-free');
+        document.getElementById('current-view').innerText = '自由视角';
+        isProjecting = false;
+        smoothMoveCamera(new THREE.Vector3(10, 8, 12), new THREE.Vector3(0, 1, 0));
+    };
+
+    document.getElementById('btn-111').onclick = () => {
+        setActiveBtn('btn-111');
+        document.getElementById('current-view').innerText = '沿体对角线投影';
+        smoothMoveCamera(new THREE.Vector3(15, 15, 15), new THREE.Vector3(0, 1, 0));
+    };
+
+    document.getElementById('btn-x').onclick = () => {
+        setActiveBtn('btn-x');
+        document.getElementById('current-view').innerText = '沿 x 轴投影';
+        // 沿 User X (Three.js Z) 投影，保持 Up 为 (0, 1, 0)
+        smoothMoveCamera(new THREE.Vector3(0, 0, 20), new THREE.Vector3(0, 1, 0));
+    };
+
+    document.getElementById('btn-y').onclick = () => {
+        setActiveBtn('btn-y');
+        document.getElementById('current-view').innerText = '沿 y 轴投影';
+        // 沿 User Y (Three.js X) 投影，保持 Up 为 (0, 1, 0)
+        smoothMoveCamera(new THREE.Vector3(20, 0, 0), new THREE.Vector3(0, 1, 0));
+    };
+
+    document.getElementById('btn-z').onclick = () => {
+        setActiveBtn('btn-z');
+        document.getElementById('current-view').innerText = '沿 z 轴投影';
+        // 沿 User Z (Three.js Y) 投影。
+        // 为了避免从 X/Y 轴切换时的跳动，我们需要确保 Up 向量的过渡是连续的。
+        // 沿 Z 轴看时，通常希望 X 轴水平，Y 轴垂直。
+        // 在 Three.js 中，相机看向 (0,0,0)，位置在 (0,20,0)，Up 设为 (0,0,-1) 可以让 X 轴向右。
+        smoothMoveCamera(new THREE.Vector3(0, 20, 0), new THREE.Vector3(0, 0, -1));
+    };
+
+    function setActiveBtn(id) {
+        document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    init();
+</script>
+
+</body>
+</html>
