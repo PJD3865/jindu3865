@@ -9,7 +9,8 @@
 <link rel="icon" type="image/png" sizes="16x16" href="./favicon/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./favicon/apple-touch-icon.png">
 <link rel="manifest" href="./favicon/site.webmanifest">
-<script type="importmap">{"imports":{"three":"./libs/three.module.js"}}</script>
+<script src="./libs/three.min.js"></script>
+<script src="./libs/OrbitControls.js"></script>
 <script src="./libs/anime.min.js"></script>
     <style>
         :root {
@@ -183,10 +184,7 @@
     </div>
 </div>
 
-<script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from './libs/OrbitControls.js';
-
+<script>
     let scene, orthoCamera, currentCamera, renderer, controls, atoms = [];
     let isProjecting = false;
     const frustumSize = 10.5;
@@ -305,7 +303,7 @@
         renderer.setPixelRatio(window.devicePixelRatio);
         container.appendChild(renderer.domElement);
 
-        controls = new OrbitControls(currentCamera, renderer.domElement);
+        controls = new THREE.OrbitControls(currentCamera, renderer.domElement);
         controls.enableDamping = true;
         controls.dampingFactor = 0.05;
 
