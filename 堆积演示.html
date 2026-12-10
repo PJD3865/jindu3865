@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>金属晶体的堆积方式演示</title>
+<link rel="icon" href="./favicon/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./favicon/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./favicon/apple-touch-icon.png">
+<link rel="manifest" href="./favicon/site.webmanifest">
+<script src="./libs/three.js"></script>
+<script src="./libs/OrbitControls.js"></script>
+<script src="./libs/anime.js"></script>
+<style>
+  :root {
+    --primary: #FF5600;
+    --bg: #F4F3EC;
+    --text: #0C0302;
+    --line: #E0DDD5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--text); margin: 0; overflow: hidden;
+    font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+    display: flex; height: 100vh;
+  }
+  #sidebar {
+    width: 330px; flex: 0 0 330px; background: #fff; border-right: 1px solid var(--line);
+    padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
+    z-index: 10; box-shadow: 4px 0 15px rgba(0,0,0,.05);
+  }
+  h1 { font-size: 1.3rem; margin: 0; color: var(--primary); border-bottom: 2px solid var(--primary); padding-bottom: 8px; }
+  .section-title { font-weight: bold; font-size: .82rem; color: #74706E; letter-spacing: 1px; }
+  .control-group { display: flex; flex-direction: column; gap: 8px; }
+
+  .btn {
+    background: #EEECE2; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer;
+    font-weight: 500; text-align: left; font-size: .9rem; color: var(--text); font-family: inherit;
+    transition: all .22s; display: flex; align-items: center; gap: 8px;
+  }
+  .btn:hover { background: #E5E2D5; transform: translateX(3px); }
+  .btn.active { background: var(--primary); color: #fff; }
+  .row { display: flex; gap: 8px; }
+  .row .btn { flex: 1; justify-content: center; padding: 8px 0; }
+  .btn-sm { flex: 1; justify-content: center; text-align: center; padding: 8px 0; }
+
+  .chk { display: flex; align-items: center; gap: 8px; font-size: .88rem; cursor: pointer; padding: 2px 0; }
+  .chk input { width: 15px; height: 15px; accent-color: var(--primary); cursor: pointer; }
+
+  .info-panel {
+    background: #F9F8F4; border: 1px solid var(--line); border-radius: 12px;
+    padding: 13px 14px; font-size: .85rem; line-height: 1.7;
+  }
+  .info-panel b { color: #B4490B; }
+  .stat { display: flex; gap: 10px; margin-top: 8px; }
+  .stat div { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: center; }
+  .stat span { display: block; font-size: .7rem; color: #888; }
+  .stat b { font-size: 1rem; color: var(--text) !important; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: .8rem; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+
+  #canvas-container { flex: 1; position: relative; min-width: 0; min-height: 0; cursor: grab; overflow: hidden; }
+  #canvas-container canvas { display: block; }
+  #overlay-ui { position: absolute; top: 16px; right: 16px; pointer-events: none; }
+  .view-label {
+    background: rgba(255,255,255,.85); padding: 5px 14px; border-radius: 20px;
+    font-size: .84rem; font-weight: bold; box-shadow: 0 2px 8px rgba(0,0,0,.1);
+  }
+  .back-home {
+    display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: #74706E;
+    font-size: .84rem; padding: 8px 12px; border-radius: 8px; background: #F4F3EC; transition: all .2s;
+  }
+  .back-home:hover { background: #EEECE2; color: var(--primary); }
+  .hint { font-size: .74rem; color: #999; line-height: 1.6; }
+
+  @media (max-width: 820px) {
+    body { flex-direction: column; }
+    #sidebar { width: 100%; flex: 0 0 auto; max-height: 48vh; padding: 14px; gap: 12px; border-right: none; border-bottom: 1px solid var(--line); }
+    #canvas-container { flex: 1 1 auto; }
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h1>金属晶体的堆积方式</h1>
+
+  <div class="control-group">
+    <div class="section-title">堆积方式</div>
+    <button class="btn active" id="m-hex1">① 密置层（单层）</button>
+    <button class="btn" id="m-ab">② AB 堆积 · 六方最密</button>
+    <button class="btn" id="m-abc">③ ABC 堆积 · 面心立方最密</button>
+    <button class="btn" id="m-sc">④ 非密置层 → 简单立方</button>
+    <button class="btn" id="m-bcc">⑤ 非密置层 → 体心立方</button>
+  </div>
+
+  <div class="control-group">
+    <div class="section-title">显示层数</div>
+    <div class="row">
+      <button class="btn btn-sm" data-layers="1">1 层</button>
+      <button class="btn btn-sm" data-layers="2">2 层</button>
+      <button class="btn btn-sm" data-layers="3">3 层</button>
+      <button class="btn btn-sm" data-layers="4">4 层</button>
+    </div>
+  </div>
+
+  <div class="control-group">
+    <div class="section-title">视角</div>
+    <div class="row">
+      <button class="btn btn-sm" id="v-iso">斜视</button>
+      <button class="btn btn-sm" id="v-side">侧视（看层）</button>
+      <button class="btn btn-sm" id="v-top">俯视（看空隙）</button>
+    </div>
+  </div>
+
+  <div class="control-group">
+    <div class="section-title">显示设置</div>
+    <label class="chk"><input type="checkbox" id="opt-hole" checked> 标出第一层的空隙位置</label>
+    <label class="chk"><input type="checkbox" id="opt-ghost"> 半透明（看得见下层）</label>
+    <label class="chk"><input type="checkbox" id="opt-label" checked> 标出 A / B / C 层</label>
+  </div>
+
+  <div class="control-group">
+    <div class="section-title">图例</div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="info-panel" id="info"></div>
+
+  <a class="back-home" href="./晶胞演示.html">← 晶胞演示</a>
+  <a class="back-home" href="./index.html">← 返回首页</a>
+</div>
+
+<div id="canvas-container">
+  <div id="overlay-ui"><div class="view-label" id="view-label">斜视</div></div>
+</div>
+
+<script>
+  /* =========================================================
+     球半径统一取 1，所有距离都以"半径 r"为单位
+     堆积方向 = 竖直方向（three 的 Y 轴）
+     ========================================================= */
+  const R = 1;
+  const SQ3 = Math.sqrt(3);
+  const PATCH = 4;                 // 每层 4×4 个球
+
+  /* 六方（密置）层的两个平移矢量和两类空隙位置 */
+  const HEX = {
+    a1: [2, 0],
+    a2: [1, SQ3],
+    hole1: [1, SQ3 / 3],           // 空隙①：第二层落这里
+    hole2: [2, 2 * SQ3 / 3],       // 空隙②：第三层落这里
+    dz: 2 * Math.sqrt(2 / 3)       // 相邻密置层的垂直距离
+  };
+
+  /* 体心立方：球沿体对角线相切 → 棱长 a = 4r/√3 */
+  const BCC_A = 4 / SQ3;
+
+  const COLORS = { A: '#EF4444', B: '#3B82F6', C: '#22C55E', hole1: '#F59E0B', hole2: '#A855F7' };
+
+  const MODES = {
+    hex1: {
+      name: '密置层（单层）',
+      layers: 1, fixed: true,
+      colorOf: () => 'A',
+      info: '同一层里，每个球都和周围的 <b>6 个球相切</b>，这是平面上最紧密的排法，叫<b>密置层</b>。平面上每个球周围留下两类三角形空隙（橙色①、紫色②），它们就是第二层、第三层球要落的位置。'
+    },
+    ab: {
+      name: 'AB 堆积（六方最密堆积）',
+      colorOf: k => (k % 2 === 0 ? 'A' : 'B'),
+      info: '第二层球落在第一层的<b>空隙①</b>上，第三层又<b>回到和第一层完全重合</b>的位置——层序是 <b>ABAB…</b>，周期 2 层。这就是<b>六方最密堆积（hcp）</b>，典型物质：Mg、Zn、Ti。'
+    },
+    abc: {
+      name: 'ABC 堆积（面心立方最密堆积）',
+      colorOf: k => ['A', 'B', 'C'][k % 3],
+      info: '第二层落在空隙①上，第三层<b>不回到 A</b>，而是落在<b>空隙②</b>上，到第四层才重新回到 A——层序是 <b>ABCABC…</b>，周期 3 层。这就是<b>面心立方最密堆积（ccp / fcc）</b>，典型物质：Cu、Ag、Au、Al。'
+    },
+    sc: {
+      name: '简单立方堆积',
+      colorOf: k => (k % 2 === 0 ? 'A' : 'B'),
+      info: '非密置层：层内球按<b>正方形</b>排列，上下层球心<b>正对着</b>，所以叫简单立方。配位数 6，空间利用率只有 52.4%，空隙很大。典型物质：Po。'
+    },
+    bcc: {
+      name: '体心立方堆积',
+      colorOf: k => (k % 2 === 0 ? 'A' : 'B'),
+      info: '非密置层：第二层球落在第一层 4 个球围成的<b>正方形空隙</b>正上方，球沿<b>体对角线</b>方向相切。配位数 8，空间利用率 68.0%。典型物质：Na、K、Fe(α)、W。'
+    }
+  };
+
+  const STATS = {
+    hex1: [['平面配位数', '6'], ['空间利用率', '74.05%']],
+    ab:   [['配位数', '12'], ['空间利用率', '74.05%'], ['层序周期', '2 层']],
+    abc:  [['配位数', '12'], ['空间利用率', '74.05%'], ['层序周期', '3 层']],
+    sc:   [['配位数', '6'], ['空间利用率', '52.4%']],
+    bcc:  [['配位数', '8'], ['空间利用率', '68.0%']]
+  };
+
+  let scene, camera, renderer, controls;
+  let stackGroup, sphereGeo, geos = {}, mats = {};
+  let mode = 'hex1', layerCount = 2;
+  const state = { hole: true, ghost: false, label: true };
+
+  const $ = id => document.getElementById(id);
+
+  function init() {
+    const box = $('canvas-container');
+    const w = box.clientWidth || 1, h = box.clientHeight || 1;
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xF4F3EC);
+
+    camera = new THREE.PerspectiveCamera(30, w / h, .1, 2000);
+    camera.position.set(14, 12, 18);
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(w, h);
+    box.appendChild(renderer.domElement);
+
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = .06;
+
+    scene.add(new THREE.AmbientLight(0xffffff, .78));
+    const d1 = new THREE.DirectionalLight(0xffffff, .55); d1.position.set(12, 18, 14); scene.add(d1);
+    const d2 = new THREE.DirectionalLight(0xffffff, .3);  d2.position.set(-14, -8, -10); scene.add(d2);
+
+    sphereGeo = new THREE.SphereGeometry(R, 32, 24);
+    Object.keys(COLORS).forEach(k => {
+      mats[k] = new THREE.MeshPhongMaterial({
+        color: COLORS[k], shininess: 80, specular: 0x333333, transparent: true, opacity: 1
+      });
+      geos[k] = k === 'hole1' || k === 'hole2' ? new THREE.SphereGeometry(.2, 14, 10) : sphereGeo;
+    });
+
+    stackGroup = new THREE.Group();
+    scene.add(stackGroup);
+
+    applyGhost();
+    build(true);
+    setView('iso');
+
+    window.addEventListener('resize', resize);
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(box);
+    animate();
+  }
+
+  /* ---------- 每层的平面坐标 ---------- */
+  function hexPoints() {
+    const pts = [];
+    for (let i = 0; i < PATCH; i++)
+      for (let j = 0; j < PATCH; j++)
+        pts.push([i * HEX.a1[0] + j * HEX.a2[0], i * HEX.a1[1] + j * HEX.a2[1]]);
+    return pts;
+  }
+  function squarePoints(a) {
+    const pts = [];
+    const n = PATCH;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++)
+        pts.push([i * a, j * a]);
+    return pts;
+  }
+  function center(points) {
+    let sx = 0, sz = 0;
+    points.forEach(p => { sx += p[0]; sz += p[1]; });
+    return [sx / points.length, sz / points.length];
+  }
+
+  /* ---------- 构建整个堆积 ---------- */
+  function build(fresh) {
+    while (stackGroup.children.length) stackGroup.remove(stackGroup.children[0]);
+
+    const m = MODES[mode];
+    const isHex = mode === 'hex1' || mode === 'ab' || mode === 'abc';
+    const pts = isHex ? hexPoints() : squarePoints(mode === 'bcc' ? BCC_A : 2);
+    const c = center(pts);
+    const n = m.fixed ? 1 : layerCount;
+
+    let dz, offsets;
+    if (isHex) {
+      dz = HEX.dz;
+      offsets = k => [HEX.hole1[0] * (k % (mode === 'hex1' ? 1 : mode === 'ab' ? 2 : 3)),
+                      HEX.hole1[1] * (k % (mode === 'hex1' ? 1 : mode === 'ab' ? 2 : 3))];
+    } else if (mode === 'bcc') {
+      dz = BCC_A / 2;
+      offsets = k => (k % 2 ? [BCC_A / 2, BCC_A / 2] : [0, 0]);
+    } else {
+      dz = 2;
+      offsets = () => [0, 0];
+    }
+
+    const totalH = (n - 1) * dz;
+    const yBase = -totalH / 2;
+
+    for (let k = 0; k < n; k++) {
+      const col = m.colorOf(k);
+      const off = offsets(k);
+      const layerGroup = new THREE.Group();
+      layerGroup.userData = { baseY: yBase + k * dz };
+
+      pts.forEach(p => {
+        const s = new THREE.Mesh(sphereGeo, mats[col]);
+        s.position.set(p[0] - c[0] + off[0], yBase + k * dz, p[1] - c[1] + off[1]);
+        layerGroup.add(s);
+      });
+
+      /* A / B / C 标签 */
+      if (state.label && isHex) {
+        let minX = Infinity;
+        pts.forEach(p => { minX = Math.min(minX, p[0] - c[0] + off[0]); });
+        const lab = makeLabel(col, COLORS[col]);
+        lab.position.set(minX - 1.2, yBase + k * dz, 0);
+        layerGroup.add(lab);
+      }
+
+      stackGroup.add(layerGroup);
+
+      if (fresh) continue;
+      /* 新加进来的层做一个下落动画 */
+      layerGroup.position.y = 7;
+      anime({
+        targets: layerGroup.position, y: 0, duration: 700, easing: 'easeOutCubic'
+      });
+      /* 兜底：万一动画没跑完（低性能设备/标签页被挂起），800ms 后强制归位 */
+      setTimeout(() => { layerGroup.position.y = 0; }, 820);
+    }
+
+    /* 体心立方：标出第一层 4 个球围成的正方形空隙 */
+    if (mode === 'bcc' && state.hole) {
+      const holeGroup = new THREE.Group();
+      const a = BCC_A;
+      for (let i = 0; i < PATCH - 1; i++)
+        for (let j = 0; j < PATCH - 1; j++) {
+          const m2 = new THREE.Mesh(geos.hole1, mats.hole1);
+          m2.position.set((i + .5) * a - c[0], yBase + .62, (j + .5) * a - c[1]);
+          holeGroup.add(m2);
+        }
+      stackGroup.add(holeGroup);
+    }
+
+    /* 第一层的两类空隙 */
+    if (isHex && state.hole) {
+      const holeGroup = new THREE.Group();
+      const baseY = yBase;
+      for (let i = 0; i < PATCH - 1; i++)
+        for (let j = 0; j < PATCH - 1; j++) {
+          [['hole1', HEX.hole1], ['hole2', HEX.hole2]].forEach(([key, h]) => {
+            const x = i * HEX.a1[0] + j * HEX.a2[0] + h[0] - c[0];
+            const z = i * HEX.a1[1] + j * HEX.a2[1] + h[1] - c[1];
+            const s = new THREE.Mesh(geos[key], mats[key]);
+            /* 抬高 0.62，从上方能透过缝隙看到空隙位置 */
+            s.position.set(x, baseY + .62, z);
+            holeGroup.add(s);
+          });
+        }
+      stackGroup.add(holeGroup);
+    }
+
+    fit(fresh);
+    updateUI();
+  }
+
+  function makeLabel(text, color) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 96;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = color;
+    ctx.font = 'Bold 72px "PingFang SC", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 48, 52);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, depthWrite: false
+    }));
+    sp.scale.set(1.15, 1.15, 1);
+    sp.renderOrder = 999;
+    return sp;
+  }
+
+  /* ---------- 相机自适应 ---------- */
+  /* 透视投影下"物体离镜头近的一侧会更宽"，所以不能用简单的半尺寸除以 tan，
+     这里直接把包围盒 8 个角投影到 NDC，迭代调整距离，直到刚好装进画面。 */
+  function fitCamera(dirVec, instant) {
+    const box3 = new THREE.Box3().setFromObject(stackGroup);
+    const centerPt = box3.getCenter(new THREE.Vector3());
+    const corners = [];
+    for (let i = 0; i < 8; i++)
+      corners.push(new THREE.Vector3(i & 1 ? box3.max.x : box3.min.x,
+                                     i & 2 ? box3.max.y : box3.min.y,
+                                     i & 4 ? box3.max.z : box3.min.z));
+
+    const dir = dirVec.clone().normalize();
+    const size = box3.getSize(new THREE.Vector3()).length();
+    let d = size;                       // 从一个偏大的距离开始往回收
+
+    const probe = camera.clone();
+    for (let iter = 0; iter < 40; iter++) {
+      probe.position.copy(centerPt).add(dir.clone().multiplyScalar(d));
+      probe.up.set(0, 1, 0);
+      probe.lookAt(centerPt);
+      probe.updateMatrixWorld(true);
+      probe.updateProjectionMatrix();
+
+      let maxAbs = 0;
+      corners.forEach(c => {
+        const p = c.clone().project(probe);
+        maxAbs = Math.max(maxAbs, Math.abs(p.x), Math.abs(p.y));
+      });
+
+      if (maxAbs > .9) d *= 1.06;
+      else if (maxAbs < .78) d *= .96;
+      else break;
+    }
+
+    controls.target.copy(centerPt);
+    const target = centerPt.clone().add(dir.multiplyScalar(d));
+    anime.remove(camera.position);
+    if (instant) {
+      camera.position.copy(target);
+      controls.update();
+    } else {
+      anime({ targets: camera.position, x: target.x, y: target.y, z: target.z,
+        duration: 650, easing: 'easeOutCubic', update: () => controls.update(),
+        complete: () => { camera.position.copy(target); controls.update(); } });
+    }
+  }
+
+  function fit(instant) {
+    const box3 = new THREE.Box3().setFromObject(stackGroup);
+    const centerPt = box3.getCenter(new THREE.Vector3());
+    let dir = camera.position.clone().sub(centerPt);
+    if (dir.lengthSq() < .001) dir.set(1, .8, 1);
+    fitCamera(dir, instant);
+  }
+
+  const VIEWS = {
+    iso:  { label: '斜视',        dir: [1, .85, 1.3] },
+    side: { label: '侧视（看层）', dir: [.15, .08, 1] },
+    top:  { label: '俯视（看空隙）', dir: [0, 1, .02] }
+  };
+
+  function setView(key) {
+    const v = VIEWS[key];
+    if (!v) return;
+    $('view-label').textContent = v.label;
+    document.querySelectorAll('#v-iso,#v-side,#v-top').forEach(b => b.classList.remove('active'));
+    $('v-' + key).classList.add('active');
+
+    /* 简单立方 / 体心立方：压低视线，才看得出上下层错位 */
+    const d0 = (key === 'iso' && (mode === 'sc' || mode === 'bcc')) ? [1, .58, 1.25] : v.dir;
+    fitCamera(new THREE.Vector3(d0[0], d0[1], d0[2]), false);
+  }
+
+  /* ---------- 界面同步 ---------- */
+  function updateUI() {
+    const m = MODES[mode];
+    document.querySelectorAll('#m-hex1,#m-ab,#m-abc,#m-sc,#m-bcc').forEach(b => b.classList.remove('active'));
+    $('m-' + mode).classList.add('active');
+
+    const stats = (STATS[mode] || []).map(s =>
+      `<div><span>${s[0]}</span><b>${s[1]}</b></div>`).join('');
+    $('info').innerHTML = `<b>${m.name}</b><br>${m.info}<div class="stat">${stats}</div>`;
+
+    /* 图例 */
+    const items = [];
+    if (mode === 'hex1' || mode === 'ab' || mode === 'abc') {
+      items.push(['A 层', COLORS.A]);
+      if (mode !== 'hex1') items.push(['B 层', COLORS.B]);
+      if (mode === 'abc') items.push(['C 层', COLORS.C]);
+      if (state.hole) {
+        items.push(['空隙①（B 落这里）', COLORS.hole1]);
+        items.push(['空隙②（C 落这里）', COLORS.hole2]);
+      }
+    } else {
+      items.push(['第 1、3… 层', COLORS.A], ['第 2、4… 层', COLORS.B]);
+      if (mode === 'bcc' && state.hole) items.push(['正方形空隙（第 2 层落这里）', COLORS.hole1]);
+    }
+    $('legend').innerHTML = items.map(([t, c]) =>
+      `<div class="legend-item"><span class="dot" style="background:${c}"></span>${t}</div>`).join('');
+
+    /* 层数按钮状态 */
+    document.querySelectorAll('[data-layers]').forEach(b => {
+      b.classList.toggle('active', +b.dataset.layers === (m.fixed ? 1 : layerCount));
+      b.disabled = !!m.fixed;
+      b.style.opacity = m.fixed ? .4 : 1;
+    });
+  }
+
+  /* ---------- 事件 ---------- */
+  ['hex1', 'ab', 'abc', 'sc', 'bcc'].forEach(k => {
+    $('m-' + k).onclick = () => {
+      mode = k;
+      if (!MODES[k].fixed && layerCount < 2) layerCount = 2;
+      /* 密置层的两种最密堆积默认开半透明，才看得出层间错位；非密置层保持实体更清楚 */
+      state.ghost = (k === 'ab' || k === 'abc' || k === 'bcc');
+      $('opt-ghost').checked = state.ghost;
+      $('opt-label').disabled = !(k === 'hex1' || k === 'ab' || k === 'abc');
+      applyGhost();
+      build(true);
+      setView('iso');
+    };
+  });
+
+  document.querySelectorAll('[data-layers]').forEach(b => {
+    b.onclick = () => {
+      if (MODES[mode].fixed) return;
+      layerCount = +b.dataset.layers;
+      build(false);
+    };
+  });
+
+  ['iso', 'side', 'top'].forEach(k => { $('v-' + k).onclick = () => setView(k); });
+
+  $('opt-hole').onchange = e => { state.hole = e.target.checked; build(true); };
+  $('opt-label').onchange = e => { state.label = e.target.checked; build(true); };
+  $('opt-ghost').onchange = e => { state.ghost = e.target.checked; applyGhost(); };
+
+  function applyGhost() {
+    Object.keys(mats).forEach(k => {
+      const isHole = k.startsWith('hole');
+      mats[k].opacity = state.ghost ? (isHole ? 1 : .82) : 1;
+      mats[k].depthWrite = !state.ghost || isHole;
+      mats[k].needsUpdate = true;
+    });
+  }
+
+  function resize() {
+    if (!renderer || !camera) return;
+    const box = $('canvas-container');
+    const w = box.clientWidth || 1, h = box.clientHeight || 1;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  init();
+</script>
+</body>
+</html>

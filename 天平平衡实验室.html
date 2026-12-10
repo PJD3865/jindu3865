@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<link rel="icon" href="./favicon/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon/favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./favicon/apple-touch-icon.png">
+<title>天平实验台 · 拖拽称一称一瓶水有多重</title>
+<style>
+  :root{
+    --bg:#fdfbf6; --ink:#2b343c; --sub:#68707a; --line:#e4e6e8;
+    --blue:#2574a8; --blue-d:#1b5a82; --blue-soft:rgba(37,116,168,.09);
+    --green:#2e9e7a; --green-d:#1e785a; --green-soft:rgba(46,158,122,.10);
+    --orange:#e8922c; --orange-d:#b46914; --orange-soft:rgba(232,146,44,.13);
+    --red:#d04a4a;
+    --shadow:0 6px 18px rgba(43,52,60,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Source Han Sans SC",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink); line-height:1.6;
+    background-image:radial-gradient(circle at 12% 8%, rgba(37,116,168,.05) 0, transparent 22%),
+                     radial-gradient(circle at 88% 12%, rgba(232,146,44,.06) 0, transparent 20%);
+  }
+  body.dragging{user-select:none;-webkit-user-select:none;cursor:grabbing;}
+  .wrap{max-width:980px;margin:0 auto;padding:24px 18px 44px;}
+  header{text-align:center;margin-bottom:14px;}
+  header h1{font-size:30px;font-weight:900;letter-spacing:.5px;}
+  header h1 .hl{color:var(--blue);}
+  header .sub{margin-top:5px;font-size:15.5px;color:var(--sub);}
+  .card{background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:20px 22px 22px;}
+  .steps{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:12px;}
+  .step{font-size:14.5px;font-weight:800;color:var(--sub);background:#f1f5f8;border:1.5px solid var(--line);padding:6px 14px;border-radius:999px;transition:.2s;}
+  .step.done{background:var(--green-soft);color:var(--green-d);border-color:var(--green);}
+  .step.active{background:var(--blue);color:#fff;border-color:var(--blue);box-shadow:var(--shadow);}
+  .stage{background:linear-gradient(180deg,#fbfdff,#f2f8fc);border:1px solid var(--line);border-radius:16px;padding:4px;}
+  .stage svg{width:100%;max-width:580px;height:auto;display:block;margin:0 auto;}
+  .eqbar{text-align:center;margin:14px 0 2px;}
+  .equation{font-size:40px;font-weight:900;letter-spacing:1px;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;}
+  .equation .v{color:var(--blue);font-style:italic;font-family:Georgia,"Times New Roman",serif;}
+  .equation .rel{font-size:36px;}
+  .equation .rel.bad{color:var(--red);}
+  .equation .rel.good{color:var(--green);}
+  .equation.muted{font-size:25px;color:var(--sub);font-weight:800;}
+  .status{text-align:center;font-size:18px;font-weight:600;color:var(--sub);min-height:28px;margin-top:2px;}
+  .status b{color:var(--blue-d);}
+  .bench{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;}
+  .tool-card{background:#f8fafc;border:1.5px solid var(--line);border-radius:16px;padding:15px 17px;transition:.2s;}
+  .tool-card.tweezer-on{border-color:var(--green);box-shadow:0 0 0 3px rgba(46,158,122,.12);}
+  .tool-card h3{font-size:18px;font-weight:900;margin-bottom:12px;display:flex;align-items:center;gap:9px;}
+  .tool-card h3 .ic{width:30px;height:30px;border-radius:9px;background:var(--blue-soft);color:var(--blue);display:inline-flex;align-items:center;justify-content:center;}
+  .tool-card h3 .ic svg{width:18px;height:18px;}
+  .tool-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+  .btn{border:none;cursor:pointer;font-family:inherit;font-weight:800;font-size:17px;padding:11px 18px;border-radius:12px;transition:.18s;display:inline-flex;align-items:center;gap:8px;}
+  .btn span{display:inline-block;}
+  .btn:active{transform:scale(.97);}
+  .btn-blue{background:var(--blue);color:#fff;box-shadow:0 5px 14px rgba(37,116,168,.28);}
+  .btn-blue:hover{background:var(--blue-d);}
+  .btn-green{background:var(--green);color:#fff;box-shadow:0 5px 14px rgba(46,158,122,.28);}
+  .btn-green:hover{background:var(--green-d);}
+  .btn-orange{background:var(--orange);color:#fff;box-shadow:0 5px 14px rgba(232,146,44,.26);}
+  .btn-orange:hover{background:var(--orange-d);}
+  .btn-gray{background:#eef1f4;color:var(--ink);}
+  .btn-gray:hover{background:#e2e7eb;}
+  .btn:disabled{opacity:.42;cursor:not-allowed;box-shadow:none;}
+  .btn svg{width:19px;height:19px;}
+  .note{font-size:13.5px;color:var(--sub);margin-top:10px;line-height:1.55;}
+  /* 可拖空瓶 */
+  .bottle-source{display:flex;align-items:center;gap:11px;background:#fff;border:2px dashed var(--blue);border-radius:14px;padding:9px 14px;cursor:grab;touch-action:none;flex:1;min-width:210px;transition:.18s;}
+  .bottle-source:hover{background:var(--blue-soft);}
+  .bottle-source:active{cursor:grabbing;}
+  .bottle-source.placed{border-style:solid;border-color:var(--green);background:var(--green-soft);cursor:default;opacity:.9;}
+  .bottle-source svg{width:32px;height:44px;flex:none;}
+  .bottle-source .bs-txt{font-size:15px;font-weight:800;line-height:1.35;}
+  .bottle-source .bs-txt small{display:block;font-weight:600;color:var(--sub);font-size:12.5px;margin-top:2px;}
+  /* 砝码盒 */
+  .stock-box{display:flex;gap:10px;flex-wrap:wrap;border-radius:14px;padding:4px;transition:.18s;}
+  .stock-box.drop-hover{outline:3px solid var(--green);outline-offset:3px;background:var(--green-soft);}
+  .stock-item{background:#fff;border:1.5px solid var(--line);border-radius:13px;padding:9px 10px 10px;text-align:center;min-width:98px;flex:1;transition:.18s;}
+  .stock-item.drag-ready{border-color:var(--green);box-shadow:0 0 0 2px rgba(46,158,122,.12);}
+  .stock-item.drag-locked .wicon{cursor:not-allowed;}
+  .stock-item .wicon{display:flex;justify-content:center;margin-bottom:3px;touch-action:none;}
+  .stock-item .wicon svg{width:32px;height:32px;}
+  .stock-item.drag-ready .wicon{cursor:grab;}
+  .stock-item.drag-ready .wicon:active{cursor:grabbing;}
+  .stock-item .sname{font-size:14px;font-weight:800;}
+  .stock-item .scount{font-size:12.5px;color:var(--sub);margin-bottom:7px;}
+  .take-btn{width:100%;justify-content:center;font-size:14.5px;padding:8px 6px;border-radius:9px;touch-action:none;}
+  .take-btn.locked{background:#eef1f4;color:var(--sub);box-shadow:none;}
+  .take-btn:not(.locked){background:var(--blue);color:#fff;}
+  .take-btn:not(.locked):hover{background:var(--blue-d);}
+  /* 天平投放区高亮 */
+  .drop-zone.drop-hover{filter:drop-shadow(0 0 8px rgba(46,158,122,.7));}
+  .drop-zone.drop-hover .tray{stroke:var(--green)!important;stroke-width:3;}
+  .stage.tweezer .w{cursor:grab;}
+  .stage.tweezer .w:active{cursor:grabbing;}
+  .stage.tweezer .w:hover .wbody{stroke:var(--green);stroke-width:2.6;}
+  .dragging{opacity:.3;}
+  /* 拖拽浮动体 */
+  .drag-ghost{position:fixed;z-index:1000;pointer-events:none;transform:translate(-50%,-58%);display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 12px 16px rgba(43,52,60,.30));}
+  .drag-ghost .gh-tweezer{width:30px;height:26px;margin-bottom:-6px;position:relative;z-index:2;}
+  .drag-ghost .gh-body{background:#fff;border:2px solid var(--blue);border-radius:13px;padding:7px 12px;font-weight:900;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:7px;}
+  .drag-ghost .gh-body svg{width:26px;height:30px;}
+  .result{display:none;margin-top:16px;background:var(--green-soft);border:2px solid var(--green);border-radius:14px;padding:15px 20px;font-size:18px;font-weight:700;color:var(--green-d);line-height:1.7;}
+  .result.show{display:block;}
+  .result .big{font-size:22px;font-weight:900;}
+  #toast{position:fixed;top:18px;left:50%;transform:translateX(-50%) translateY(-12px);background:rgba(43,52,60,.94);color:#fff;font-size:15.5px;font-weight:700;padding:11px 20px;border-radius:12px;opacity:0;pointer-events:none;transition:.28s;z-index:99;max-width:90vw;text-align:center;box-shadow:var(--shadow);}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  #tweezerBtn.shake{animation:shake .4s ease;}
+  @keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-5px);}75%{transform:translateX(5px);}}
+  footer{text-align:center;color:var(--sub);font-size:13.5px;margin-top:18px;}
+  @media (max-width:720px){
+    header h1{font-size:23px;}
+    .equation{font-size:30px;}
+    .equation .rel{font-size:27px;}
+    .status{font-size:16px;}
+    .bench{grid-template-columns:1fr;}
+    .btn{flex:1 1 auto;justify-content:center;min-width:110px;}
+    .card{padding:15px;}
+    .stock-item{min-width:88px;}
+    .bottle-source{min-width:100%;}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>天平实验台：<span class="hl">拖一拖，称一称一瓶水有多重</span></h1>
+    <p class="sub">人教版五年级上册 · 解简易方程（第一课时）动手学具</p>
+  </header>
+
+  <section class="card">
+    <div class="steps">
+      <span class="step" data-s="1">1 拖空瓶到左盘</span>
+      <span class="step" data-s="2">2 加水</span>
+      <span class="step" data-s="3">3 镊子拖砝码</span>
+      <span class="step" data-s="4">4 平衡读数</span>
+    </div>
+
+    <div class="stage" id="stage"></div>
+
+    <div class="eqbar">
+      <div class="equation" id="eq"></div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="result" id="result"></div>
+
+    <div class="bench">
+      <div class="tool-card" id="bottleCard">
+        <h3><span class="ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4v3l1.5 2.5V20a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V7.5L10 5V2z"/></svg>
+        </span>瓶子和水</h3>
+        <div class="tool-row">
+          <div class="bottle-source" id="bottleSource" data-drag="bottle">
+            <svg viewBox="0 0 32 44" fill="none">
+              <rect x="12" y="2" width="8" height="5" rx="2" fill="#8a97a3"/>
+              <rect x="13" y="7" width="6" height="5" fill="rgba(255,255,255,.5)" stroke="#6fa8c9" stroke-width="1.2"/>
+              <path d="M10 12 L22 12 L25 40 L7 40 Z" fill="rgba(255,255,255,.35)" stroke="#6fa8c9" stroke-width="2"/>
+              <path d="M9 26 L23 26 L24 39 L8 39 Z" fill="#4aa3d4"/>
+              <rect x="11" y="28" width="10" height="8" rx="2" fill="rgba(255,255,255,.85)"/>
+              <text x="16" y="34" text-anchor="middle" font-size="7.5" font-weight="800" fill="#5b6670">100g</text>
+            </svg>
+            <span class="bs-txt">空瓶 100g<small>按住拖到天平左盘，或点我</small></span>
+          </div>
+          <button class="btn btn-gray" id="bottleReturn" style="display:none"><span>取回空瓶</span></button>
+        </div>
+        <div class="tool-row" style="margin-top:11px;">
+          <button class="btn btn-blue" id="water10" disabled><span>加水 +10g</span></button>
+          <button class="btn btn-blue" id="water50" disabled><span>加水 +50g</span></button>
+          <button class="btn btn-orange" id="waterRandom" disabled><span>随机加水</span></button>
+          <button class="btn btn-gray" id="waterReset" disabled><span>倒掉水</span></button>
+        </div>
+        <p class="note">空瓶重 <b>100g</b>；往瓶里加水，水重记作 <b>x g</b>，瓶和水共重 <b>100+x</b>。</p>
+      </div>
+
+      <div class="tool-card" id="weightCard">
+        <h3><span class="ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3l4 12M17 3l-4 12M11 15l1 5M13 15l-1 5"/></svg>
+        </span>砝码盒（镊子夹取）</h3>
+        <div class="tool-row" style="margin-bottom:12px;">
+          <button class="btn btn-orange" id="tweezerBtn"><span>拿起镊子</span></button>
+          <button class="btn btn-gray" id="resetBtn"><span>全部重置</span></button>
+        </div>
+        <div class="stock-box" id="stockBox"></div>
+        <p class="note">先点「拿起镊子」，再<b>按住砝码拖到右盘</b>；把右盘砝码<b>拖回砝码盒</b>即可取下。没拿镊子时砝码拖不动。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>天平平衡 ⇔ 左右两边质量相等 · 等式两边同时加或减同一个数，等式仍然成立</footer>
+</main>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(s){return document.querySelector(s);};
+  var STOCK_INIT={100:6,50:6,10:8}, WATER_MAX=200, PAN_MAX=8;
+  var uid=1;
+  var state={ bottle:false, water:0, pan:[], stock:Object.assign({},STOCK_INIT), tweezers:false };
+  var lastUI={ angle:null, pan:'', bottle:'', eqCls:'', eqHtml:'', statusHtml:'', bottlePlaced:null, tweezer:null, stock:{}, resultShow:null, resultHtml:'' };
+
+  function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+  function leftMass(){return state.bottle ? 100+state.water : 0;}
+  function rightMass(){return state.pan.reduce(function(s,w){return s+w.v;},0);}
+  function isBalanced(){return state.bottle && rightMass()>0 && leftMass()===rightMass();}
+
+  var toastTimer=null;
+  function toast(msg){
+    var t=$('#toast'); t.textContent=msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove('show');},2200);
+  }
+
+  /* ---------------- 天平 SVG ---------------- */
+  function beamAngle(L,R){ return clamp(-(L-R)*0.18,-13,13); }
+
+  function panWeightsHTML(){
+    var bw=22,bh=28,gap=4,cap=4,rowH=28,wh='';
+    state.pan.forEach(function(wt,i){
+      var r=Math.floor(i/cap), c=i%cap;
+      var rowCount=Math.min(cap, state.pan.length-r*cap);
+      var rowW=rowCount*bw+(rowCount-1)*gap, sx=392-rowW/2;
+      var px=sx+c*(bw+gap), py=208-bh-r*rowH;
+      wh+='<g class="w" data-drag="pan" data-id="'+wt.id+'" title="镊子拖回砝码盒">'+
+            '<rect x="'+(px+9)+'" y="'+(py-5)+'" width="6" height="5" rx="2" fill="#8a949e"/>'+
+            '<rect class="wbody" x="'+px+'" y="'+py+'" width="'+bw+'" height="'+bh+'" rx="4" fill="url(#metalGrad)" stroke="#8a949e" stroke-width="1.2"/>'+
+            '<text x="'+(px+bw/2)+'" y="'+(py+19)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="#3a444d">'+wt.v+'</text>'+
+          '</g>';
+    });
+    if(state.pan.length===0){
+      wh='<text x="392" y="201" text-anchor="middle" font-size="14" fill="#9aa7b2">右盘空着</text>';
+    }
+    return wh;
+  }
+
+  function bottleHTML(){
+    if(!state.bottle) return '';
+    var p=state.water/WATER_MAX, waterH=46*p;
+    return '<ellipse cx="128" cy="208" rx="17" ry="3.2" fill="rgba(0,0,0,.10)"/>'+
+        '<rect x="121" y="138" width="14" height="7" rx="2.5" fill="#8a97a3" stroke="#6b7680" stroke-width="1"/>'+
+        '<rect x="123" y="145" width="10" height="9" fill="rgba(255,255,255,.4)" stroke="#6fa8c9" stroke-width="1.4"/>'+
+        '<path d="M114 154 L142 154 L147 208 L109 208 Z" fill="rgba(255,255,255,.30)"/>'+
+        (waterH>0 ?
+          '<g clip-path="url(#bottleClip)">'+
+            '<rect x="108" y="'+(208-waterH)+'" width="40" height="'+waterH+'" fill="#4aa3d4"/>'+
+            '<ellipse cx="128" cy="'+(208-waterH)+'" rx="14" ry="3.2" fill="#7cc0e6"/>'+
+          '</g>' : '')+
+        '<path d="M114 154 L142 154 L147 208 L109 208 Z" fill="none" stroke="#6fa8c9" stroke-width="2"/>'+
+        '<rect x="115" y="185" width="26" height="13" rx="3" fill="rgba(255,255,255,.85)"/>'+
+        '<text x="128" y="195" text-anchor="middle" font-size="9.5" font-weight="800" fill="#5b6670">100g</text>';
+  }
+
+  function updatePan(){
+    var layer=$('#panLayer'); if(!layer) return;
+    var slots=layer.querySelectorAll('.w');
+    var bw=22,bh=28,gap=4,cap=4,rowH=28, n=state.pan.length;
+    var empty=$('#panEmpty'); if(empty){ empty.style.display = n===0 ? '' : 'none'; }
+    for(var i=0;i<slots.length;i++){
+      var slot=slots[i], wt=state.pan[i];
+      if(!wt){ slot.style.display='none'; slot.setAttribute('data-id',''); continue; }
+      var r=Math.floor(i/cap), c=i%cap;
+      var rowCount=Math.min(cap, n-r*cap);
+      var rowW=rowCount*bw+(rowCount-1)*gap, sx=392-rowW/2;
+      var px=sx+c*(bw+gap), py=208-bh-r*rowH;
+      slot.style.display='';
+      slot.setAttribute('data-id',wt.id);
+      slot.setAttribute('transform','translate('+px+','+py+')');
+      slot.querySelector('.wval').textContent=wt.v;
+    }
+  }
+  function updateBottle(){
+    var bg=$('#bottleGroup'); if(!bg) return;
+    if(!state.bottle){ bg.style.display='none'; return; }
+    bg.style.display='';
+    var p=state.water/WATER_MAX, waterH=46*p;
+    var wg=$('#waterGroup'), wr=$('#waterRect'), wt=$('#waterTop');
+    if(waterH>0){
+      wg.style.display='';
+      wr.setAttribute('y',208-waterH); wr.setAttribute('height',waterH);
+      wt.setAttribute('cy',208-waterH);
+    }else{
+      wg.style.display='none';
+    }
+  }
+
+  function balanceSVG(){
+    return ''+
+    '<svg viewBox="0 120 520 220" role="img" aria-label="托盘天平">'+
+      '<defs>'+
+        '<linearGradient id="metalGrad" x1="0" y1="0" x2="1" y2="0">'+
+          '<stop offset="0" stop-color="#eef2f5"/><stop offset=".5" stop-color="#c3ccd4"/><stop offset="1" stop-color="#a7b2bc"/>'+
+        '</linearGradient>'+
+        '<clipPath id="bottleClip"><path d="M114 154 L142 154 L147 208 L109 208 Z"/></clipPath>'+
+      '</defs>'+
+      '<rect x="146" y="292" width="228" height="12" rx="6" fill="#a9744a"/>'+
+      '<path d="M150 304 L370 304 L384 328 L136 328 Z" fill="#8a5a34"/>'+
+      '<rect x="150" y="304" width="220" height="5" rx="2.5" fill="#9c6a40"/>'+
+      '<rect x="252" y="172" width="16" height="122" rx="6" fill="#b9c2ca"/>'+
+      '<path d="M260 172 L248 190 L272 190 Z" fill="#7c8893"/>'+
+      '<circle cx="260" cy="172" r="9" fill="#5b6670"/>'+
+      '<path d="M238 162 A24 24 0 0 1 282 162" fill="none" stroke="#d3d9de" stroke-width="3"/>'+
+      '<g id="beam" transform="rotate(0 260 172)" style="transition:transform .5s ease">'+
+        '<rect x="106" y="166" width="308" height="11" rx="5.5" fill="#9aa7b2" stroke="#7c8893" stroke-width="1"/>'+
+        '<circle cx="260" cy="171.5" r="4" fill="#5b6670"/>'+
+        '<line x1="260" y1="172" x2="260" y2="146" stroke="#d04a4a" stroke-width="3.5" stroke-linecap="round"/>'+
+        '<circle cx="260" cy="146" r="2.6" fill="#d04a4a"/>'+
+        '<g id="dropLeft" class="drop-zone">'+
+          '<line class="tray" x1="128" y1="172" x2="128" y2="208" stroke="#8a97a3" stroke-width="2.5"/>'+
+          '<path class="tray" d="M82 208 Q128 238 174 208 Z" fill="#d7dde2" stroke="#aab4bd" stroke-width="2"/>'+
+          '<ellipse class="tray" cx="128" cy="208" rx="46" ry="7" fill="#eef2f5" stroke="#aab4bd" stroke-width="1.5"/>'+
+        '</g>'+
+        '<g id="bottleLayer">'+
+          '<g id="bottleGroup" style="display:none">'+
+            '<ellipse cx="128" cy="208" rx="17" ry="3.2" fill="rgba(0,0,0,.10)"/>'+
+            '<rect x="121" y="138" width="14" height="7" rx="2.5" fill="#8a97a3" stroke="#6b7680" stroke-width="1"/>'+
+            '<rect x="123" y="145" width="10" height="9" fill="rgba(255,255,255,.4)" stroke="#6fa8c9" stroke-width="1.4"/>'+
+            '<path d="M114 154 L142 154 L147 208 L109 208 Z" fill="rgba(255,255,255,.30)"/>'+
+            '<g id="waterGroup" style="display:none" clip-path="url(#bottleClip)">'+
+              '<rect id="waterRect" x="108" y="208" width="40" height="0" fill="#4aa3d4"/>'+
+              '<ellipse id="waterTop" cx="128" cy="208" rx="14" ry="3.2" fill="#7cc0e6"/>'+
+            '</g>'+
+            '<path d="M114 154 L142 154 L147 208 L109 208 Z" fill="none" stroke="#6fa8c9" stroke-width="2"/>'+
+            '<rect x="115" y="185" width="26" height="13" rx="3" fill="rgba(255,255,255,.85)"/>'+
+            '<text x="128" y="195" text-anchor="middle" font-size="9.5" font-weight="800" fill="#5b6670">100g</text>'+
+          '</g>'+
+        '</g>'+
+        '<g id="dropRight" class="drop-zone">'+
+          '<line class="tray" x1="392" y1="172" x2="392" y2="208" stroke="#8a97a3" stroke-width="2.5"/>'+
+          '<path class="tray" d="M346 208 Q392 238 438 208 Z" fill="#d7dde2" stroke="#aab4bd" stroke-width="2"/>'+
+          '<ellipse class="tray" cx="392" cy="208" rx="46" ry="7" fill="#eef2f5" stroke="#aab4bd" stroke-width="1.5"/>'+
+        '</g>'+
+        '<g id="panLayer">'+
+          '<text id="panEmpty" x="392" y="201" text-anchor="middle" font-size="14" fill="#9aa7b2">右盘空着</text>'+
+          [0,1,2,3,4,5,6,7].map(function(){
+            return '<g class="w" data-drag="pan" data-id="" title="镊子拖回砝码盒" style="display:none">'+
+              '<rect x="9" y="-5" width="6" height="5" rx="2" fill="#8a949e"/>'+
+              '<rect class="wbody" x="0" y="0" width="22" height="28" rx="4" fill="url(#metalGrad)" stroke="#8a949e" stroke-width="1.2"/>'+
+              '<text class="wval" x="11" y="19" text-anchor="middle" font-size="10.5" font-weight="800" fill="#3a444d"></text>'+
+            '</g>';
+          }).join('')+
+        '</g>'+
+      '</g>'+
+    '</svg>';
+  }
+
+  function fmtEq(s){return String(s).replace(/x/g,'<span class="v">x</span>');}
+
+  function stockIcon(v){
+    return '<svg viewBox="0 0 34 34"><rect x="9" y="5" width="16" height="5" rx="2" fill="#8a949e"/>'+
+           '<rect x="6" y="9" width="22" height="21" rx="4" fill="#c9d2da" stroke="#8a949e" stroke-width="1.2"/>'+
+           '<text x="17" y="23" text-anchor="middle" font-size="9" font-weight="800" fill="#3a444d">'+v+'</text></svg>';
+  }
+  function renderStock(){
+    var box=$('#stockBox');
+    if(!box.children.length){
+      [100,50,10].forEach(function(v){
+        var item=document.createElement('div');
+        item.className='stock-item';
+        item.dataset.v=v;
+        item.innerHTML=
+          '<div class="wicon" data-drag="box" data-v="'+v+'">'+stockIcon(v)+'</div>'+
+          '<div class="sname">'+v+'g 砝码</div>'+
+          '<div class="scount"></div>'+
+          '<button class="btn take-btn" data-drag="box" data-v="'+v+'"><span></span></button>';
+        box.appendChild(item);
+      });
+    }
+    [100,50,10].forEach(function(v){
+      var item=box.querySelector('.stock-item[data-v="'+v+'"]');
+      if(!item) return;
+      var n=state.stock[v];
+      var cls='stock-item '+(state.tweezers?'drag-ready':'drag-locked');
+      var countTxt='盒内 ×'+n;
+      var btn=item.querySelector('.take-btn');
+      var btnCls='btn take-btn'+(state.tweezers?'':' locked');
+      var btnTxt=state.tweezers?'拖到右盘 / 点击夹取':'先拿镊子';
+      var disabled=(n===0);
+      var prev=lastUI.stock[v]||{};
+      if(prev.cls!==cls){ item.className=cls; }
+      if(prev.count!==countTxt){ item.querySelector('.scount').textContent=countTxt; }
+      if(prev.btnCls!==btnCls){ btn.className=btnCls; }
+      if(prev.disabled!==disabled){ btn.disabled=disabled; }
+      if(prev.btnTxt!==btnTxt){ btn.querySelector('span').textContent=btnTxt; }
+      lastUI.stock[v]={cls:cls,count:countTxt,btnCls:btnCls,disabled:disabled,btnTxt:btnTxt};
+    });
+  }
+
+  function render(){
+    var L=leftMass(), R=rightMass(), bal=isBalanced();
+    var stage=$('#stage');
+    if(!$('#beam')){ stage.innerHTML=balanceSVG(); }
+    var beam=$('#beam');
+    var ang=beamAngle(L,R);
+    if(beam && ang!==lastUI.angle){ beam.setAttribute('transform','rotate('+ang+' 260 172)'); lastUI.angle=ang; }
+    updatePan();
+    updateBottle();
+    stage.classList.toggle('tweezer',state.tweezers);
+    $('#weightCard').classList.toggle('tweezer-on',state.tweezers);
+
+    var eq=$('#eq'), status=$('#status');
+    var eqCls, eqHtml, statusHtml;
+    if(!state.bottle){
+      eqCls='equation muted'; eqHtml='左盘还没有放瓶子';
+      statusHtml='第一步：把<b>空瓶</b>拖到左盘（空瓶重 100g）。';
+    }else{
+      eqCls='equation';
+      var leftExpr = state.water>0 ? '100 + x' : '100';
+      if(bal){ eqHtml=fmtEq(leftExpr+' <span class="rel good">＝</span> '+R); }
+      else if(R<L){ eqHtml=fmtEq(leftExpr+' <span class="rel bad">＞</span> '+R); }
+      else{ eqHtml=fmtEq(leftExpr+' <span class="rel bad">＜</span> '+R); }
+      if(bal && state.water>0){ statusHtml='天平平衡！读出砝码总质量，算出瓶中水重 <b>x</b>。'; }
+      else if(bal){ statusHtml='空瓶正好 <b>100g</b>，还没加水；点「加水」让水重 <b>x</b> 参与称量。'; }
+      else if(state.water===0){ statusHtml='第二步：往瓶里<b>加水</b>（也可点随机加水），再用镊子拖砝码称一称。'; }
+      else if(R===0){ statusHtml='第三步：拿起<b>镊子</b>，把砝码拖到右盘。'; }
+      else if(R<L){ statusHtml='左边重：继续用镊子拖砝码到右盘，或加水调整。'; }
+      else{ statusHtml='右边重：用镊子把右盘砝码<b>拖回砝码盒</b>。'; }
+    }
+    if(eq.className!==eqCls){ eq.className=eqCls; }
+    if(eq.innerHTML!==eqHtml){ eq.innerHTML=eqHtml; }
+    if(status.innerHTML!==statusHtml){ status.innerHTML=statusHtml; }
+
+    var step=1;
+    if(state.bottle){ step = state.water===0 ? 2 : (bal?4:3); }
+    document.querySelectorAll('.step').forEach(function(el){
+      var s=Number(el.dataset.s);
+      el.classList.toggle('active', s===step);
+      el.classList.toggle('done', s<step || (bal && s===4));
+    });
+
+    $('#water10').disabled = !state.bottle || state.water>=WATER_MAX;
+    $('#water50').disabled = !state.bottle || state.water>=WATER_MAX;
+    $('#waterRandom').disabled = !state.bottle || state.water>=WATER_MAX;
+    $('#waterReset').disabled = !state.bottle || state.water===0;
+    if(state.tweezers!==lastUI.tweezer){
+      lastUI.tweezer=state.tweezers;
+      $('#tweezerBtn').querySelector('span').textContent = state.tweezers ? '放下镊子' : '拿起镊子';
+      $('#tweezerBtn').className = 'btn '+(state.tweezers?'btn-green':'btn-orange');
+    }
+
+    if(state.bottle!==lastUI.bottlePlaced){
+      lastUI.bottlePlaced=state.bottle;
+      var bs=$('#bottleSource');
+      if(state.bottle){
+        bs.classList.add('placed');
+        bs.removeAttribute('data-drag');
+        bs.querySelector('.bs-txt').innerHTML='空瓶已在左盘（100g）<small>点「取回空瓶」可重新放置</small>';
+        $('#bottleReturn').style.display='inline-flex';
+      }else{
+        bs.classList.remove('placed');
+        bs.setAttribute('data-drag','bottle');
+        bs.querySelector('.bs-txt').innerHTML='空瓶 100g<small>按住拖到天平左盘，或点我</small>';
+        $('#bottleReturn').style.display='none';
+      }
+    }
+    renderStock();
+
+    var result=$('#result');
+    var showResult = bal && state.water>0;
+    if(showResult){
+      var x=R-100;
+      var rHtml='<span class="big">天平平衡：x = '+x+' g</span><br>瓶和水共重 '+R+'g，空瓶重 100g，所以水重 x = '+R+' − 100 = <b>'+x+'g</b>。代入检验：100 + '+x+' = '+R+'，正好等于右盘砝码总质量。';
+      if(!result.classList.contains('show')){ result.classList.add('show'); }
+      if(result.innerHTML!==rHtml){ result.innerHTML=rHtml; }
+    }else{
+      if(result.classList.contains('show')){ result.classList.remove('show'); }
+      if(result.innerHTML!==''){ result.innerHTML=''; }
+    }
+  }
+
+  /* ---------------- 状态操作 ---------------- */
+  function toggleBottle(){
+    state.bottle=!state.bottle;
+    if(!state.bottle){ state.water=0; }
+    render();
+  }
+  function addWater(v){
+    if(!state.bottle){ return; }
+    if(state.water>=WATER_MAX){ toast('水已经加到上限（'+WATER_MAX+'g）。'); return; }
+    state.water=Math.min(WATER_MAX,state.water+v); render();
+  }
+  function addWaterRandom(){
+    if(!state.bottle){ return; }
+    var remain=WATER_MAX-state.water;
+    if(remain<10){ toast('水已经加到上限（'+WATER_MAX+'g）。'); return; }
+    var parts=Math.floor(remain/10);
+    var add=(1+Math.floor(Math.random()*parts))*10;
+    state.water=Math.min(WATER_MAX,state.water+add);
+    render();
+  }
+  function resetWater(){ state.water=0; render(); }
+  function toggleTweezers(){ state.tweezers=!state.tweezers; render(); }
+  function takeWeight(v){
+    if(!state.tweezers){ toast('砝码要用镊子夹取，请先点击「拿起镊子」。'); shakeTweezer(); return; }
+    if(state.stock[v]<=0){ toast(v+'g 砝码盒空了。'); return; }
+    if(state.pan.length>=PAN_MAX){ toast('右盘砝码太多啦，先拖回几个。'); return; }
+    state.stock[v]--; state.pan.push({id:uid++,v:v}); render();
+  }
+  function returnWeight(id){
+    if(!state.tweezers){ toast('砝码要用镊子夹取，请先点击「拿起镊子」。'); shakeTweezer(); return; }
+    var idx=-1;
+    state.pan.forEach(function(w,i){ if(w.id===id){idx=i;} });
+    if(idx<0) return;
+    var w=state.pan.splice(idx,1)[0];
+    state.stock[w.v]++; render();
+  }
+  function resetAll(){
+    state.bottle=false; state.water=0; state.pan=[];
+    state.stock=Object.assign({},STOCK_INIT); state.tweezers=false;
+    render(); toast('实验台已全部归位。');
+  }
+  function shakeTweezer(){
+    var tb=$('#tweezerBtn'); tb.classList.remove('shake'); void tb.offsetWidth; tb.classList.add('shake');
+  }
+
+  /* ---------------- 拖拽控制器（Pointer Events） ---------------- */
+  var ZONE={ bottle:'#dropLeft', box:'#dropRight', pan:'#stockBox' };
+  var drag=null;
+
+  function zoneRect(sel,pad){
+    var el=document.querySelector(sel); if(!el) return null;
+    var r=el.getBoundingClientRect();
+    return {l:r.left-pad,t:r.top-pad,r:r.right+pad,b:r.bottom+pad};
+  }
+  function inRect(x,y,z){ return !!z && x>=z.l && x<=z.r && y>=z.t && y<=z.b; }
+  function clearHover(){ document.querySelectorAll('.drop-hover').forEach(function(el){el.classList.remove('drop-hover');}); }
+
+  function ghostHTML(kind,v){
+    var tweezer='<svg class="gh-tweezer" viewBox="0 0 30 26" fill="none" stroke="#5b6670" stroke-width="2.4" stroke-linecap="round"><path d="M8 2 L13 16 M22 2 L17 16 M13 16 L14 23 M17 16 L16 23"/></svg>';
+    var body;
+    if(kind==='bottle'){
+      body='<div class="gh-body"><svg viewBox="0 0 32 44"><path d="M10 12 L22 12 L25 40 L7 40 Z" fill="rgba(255,255,255,.6)" stroke="#6fa8c9" stroke-width="2"/><path d="M9 26 L23 26 L24 39 L8 39 Z" fill="#4aa3d4"/></svg><span>空瓶 100g</span></div>';
+    }else{
+      body='<div class="gh-body"><svg viewBox="0 0 34 34"><rect x="9" y="5" width="16" height="5" rx="2" fill="#8a949e"/><rect x="6" y="9" width="22" height="21" rx="4" fill="#c9d2da" stroke="#8a949e" stroke-width="1.2"/><text x="17" y="23" text-anchor="middle" font-size="9" font-weight="800" fill="#3a444d">'+v+'</text></svg><span>'+v+'g 砝码</span></div>';
+    }
+    return tweezer+body;
+  }
+
+  function onPointerDown(e){
+    var src=e.target.closest('[data-drag]');
+    if(!src) return;
+    var kind=src.dataset.drag;
+    if(kind==='box'||kind==='pan'){
+      if(!state.tweezers){ toast('砝码要用镊子夹取，请先点击「拿起镊子」。'); shakeTweezer(); return; }
+    }
+    if(kind==='box' && state.stock[Number(src.dataset.v)]<=0) return;
+    e.preventDefault();
+    /* 先只记录起点，不创建浮动体、不加透明态；移动超过阈值才真正进入拖拽 */
+    drag={ kind:kind, v:Number(src.dataset.v), id:Number(src.dataset.id),
+           startX:e.clientX, startY:e.clientY, x:e.clientX, y:e.clientY,
+           el:src, ghost:null, moved:false };
+    window.addEventListener('pointermove',onPointerMove);
+    window.addEventListener('pointerup',onPointerUp);
+    window.addEventListener('pointercancel',onPointerUp);
+  }
+  function activateDrag(){
+    if(!drag || drag.moved) return;
+    drag.moved=true;
+    var ghost=document.createElement('div');
+    ghost.className='drag-ghost';
+    ghost.innerHTML=ghostHTML(drag.kind, drag.v);
+    document.body.appendChild(ghost);
+    drag.ghost=ghost;
+    drag.el.classList.add('dragging');
+    document.body.classList.add('dragging');
+  }
+  function moveGhost(x,y){
+    if(!drag) return;
+    drag.x=x; drag.y=y;
+    if(!drag.moved){
+      if(Math.hypot(x-drag.startX,y-drag.startY)<=8){ return; }
+      activateDrag();
+    }
+    if(drag.ghost){ drag.ghost.style.left=x+'px'; drag.ghost.style.top=y+'px'; }
+    clearHover();
+    var z=ZONE[drag.kind];
+    if(z){
+      var pad = drag.kind==='pan' ? 12 : 28;
+      var rect=zoneRect(z,pad);
+      if(inRect(x,y,rect)){ var el=document.querySelector(z); if(el) el.classList.add('drop-hover'); }
+    }
+  }
+  function onPointerMove(e){ moveGhost(e.clientX,e.clientY); }
+  function onPointerUp(e){
+    if(!drag) return;
+    var d=drag; drag=null;
+    window.removeEventListener('pointermove',onPointerMove);
+    window.removeEventListener('pointerup',onPointerUp);
+    window.removeEventListener('pointercancel',onPointerUp);
+    clearHover();
+    if(!d.moved){
+      /* 纯点击（未拖动）：从未创建浮动体，直接走点击兜底，不产生闪烁 */
+      if(d.kind==='bottle'){ toggleBottle(); }
+      else if(d.kind==='box'){ takeWeight(d.v); }
+      else if(d.kind==='pan'){ returnWeight(d.id); }
+      return;
+    }
+    /* 真拖拽：清理浮动体与透明态 */
+    d.el.classList.remove('dragging');
+    document.body.classList.remove('dragging');
+    if(d.ghost && d.ghost.parentNode){ d.ghost.parentNode.removeChild(d.ghost); }
+    /* 拖拽投放 */
+    var z=ZONE[d.kind];
+    var rect=zoneRect(z, d.kind==='pan'?12:28);
+    var hit=inRect(e.clientX,e.clientY,rect);
+    if(d.kind==='bottle' && hit){ if(!state.bottle){ state.bottle=true; state.water=0; render(); } }
+    else if(d.kind==='box' && hit){ takeWeight(d.v); }
+    else if(d.kind==='pan' && hit){ returnWeight(d.id); }
+    /* 未命中合法区域：静默回弹，不改变状态 */
+  }
+
+  /* ---------------- 普通按钮事件（拖拽源由 pointer 控制器处理） ---------------- */
+  document.addEventListener('click',function(e){
+    if(e.target.closest('[data-drag]')) return; // 拖拽/点击由 pointerup 统一处理
+    if(e.target.closest('#bottleReturn')){ toggleBottle(); return; }
+    if(e.target.closest('#water10')){ addWater(10); return; }
+    if(e.target.closest('#water50')){ addWater(50); return; }
+    if(e.target.closest('#waterRandom')){ addWaterRandom(); return; }
+    if(e.target.closest('#waterReset')){ resetWater(); return; }
+    if(e.target.closest('#tweezerBtn')){ toggleTweezers(); return; }
+    if(e.target.closest('#resetBtn')){ resetAll(); return; }
+  });
+  document.addEventListener('pointerdown',onPointerDown);
+
+  render();
+})();
+</script>
+</body>
+</html>

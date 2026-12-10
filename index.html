@@ -255,11 +255,13 @@ const KNOWN = {
   '物理.html':   { title: '物理互动课件', desc: '初中物理电学 · 电路实验台 · 串并联电路', icon: 'bolt' },
   '电路图.html': { title: '电路图画板',   desc: '二维标准电路图 · 拖元件连线 · 电流方向动画 · 上课讲题用', icon: 'circuit' },
   '光的折射.html': { title: '光的折射演示', desc: '光的折射现象 · 动画演示', icon: 'wave' },
-  '晶胞演示.html': { title: '常见晶胞结构', desc: 'NaCl · CsCl · CaF₂ · ZnS · 金刚石 · 体对角线投影', icon: 'cube' },
-  '信息技术.html': { title: '信息技术',     desc: '信息技术课件', icon: 'chip' }
+  '晶胞演示.html': { title: '常见晶胞结构', desc: 'NaCl · CsCl · CaF₂ · ZnS · 金刚石 · 点选看配位 · 分步讲解', icon: 'cube' },
+  '堆积演示.html': { title: '堆积方式演示', desc: '密置层 · AB 六方最密 · ABC 面心立方最密 · 简单立方 · 体心立方', icon: 'layers' },
+  '信息技术.html': { title: '信息技术',     desc: '信息技术课件', icon: 'chip' },
+  '天平平衡实验室.html': { title: '天平平衡实验室', desc: '五年级数学 · 解简易方程 · 拖空瓶、加水、镊子夹砝码，天平平衡求 x', icon: 'scale' }
 };
 
-const ORDER = ['电路图.html', '物理.html', '光的折射.html', '晶胞演示.html', '信息技术.html'];
+const ORDER = ['电路图.html', '物理.html', '光的折射.html', '晶胞演示.html', '堆积演示.html', '天平平衡实验室.html', '信息技术.html'];
 
 const ICONS = {
   bolt:    '<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
@@ -267,6 +269,7 @@ const ICONS = {
   wave:    '<path d="M3 12c3-6 6 6 9 0s6-6 9 0" stroke-width="1.6" stroke-linecap="round"/>',
   chip:    '<rect x="6" y="6" width="12" height="12" rx="2" stroke-width="1.6"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" stroke-width="1.6"/>',
   cube:    '<path d="M12 2l9 5v10l-9 5-9-5V7z" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 7l9 5 9-5M12 12v10" stroke-width="1.6" stroke-linecap="round"/>',
+  layers:  '<path d="M12 3l8 4.5-8 4.5-8-4.5z" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 12l8 4.5 8-4.5M4 16.5L12 21l8-4.5" stroke-width="1.6" stroke-linejoin="round"/>',
   system:  '<rect x="3" y="4" width="18" height="7" rx="2" stroke-width="1.6"/><rect x="3" y="13" width="18" height="7" rx="2" stroke-width="1.6"/><circle cx="7" cy="7.5" r="1" stroke-width="1.4"/><circle cx="7" cy="16.5" r="1" stroke-width="1.4"/>',
   chart:   '<path d="M3 20h18" stroke-width="1.6" stroke-linecap="round"/><path d="M6 20V12M11 20V6M16 20v-5" stroke-width="1.6" stroke-linecap="round"/>',
   flask:   '<path d="M9 3h6M10 3v6l-5 8a2 2 0 002 3h10a2 2 0 002-3l-5-8V3" stroke-width="1.6" stroke-linecap="round"/>',
